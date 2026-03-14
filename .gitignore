@@ -2,3 +2,4 @@
 *.wav
 *.tmp
 .DS_Store
+.claude/

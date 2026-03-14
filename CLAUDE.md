@@ -33,7 +33,7 @@ TTS_SERVER_URL=http://192.168.110.219:58201 bash scripts/check-tts.sh
 - `TTS_SERVER_URL` — TTS 服务地址（必需）
 - `TTS_MODEL` — TTS 模型（默认 edge-tts）
 - `TTS_VOICE` — 语音名称（默认 Serena）
-- `TTS_DELAY` — 延迟播放秒数（默认 30）
+- `TTS_DELAY` — 延迟播放秒数（默认 10）
 
 ## 开发注意事项
 
