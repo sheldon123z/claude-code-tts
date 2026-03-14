@@ -1,10 +1,16 @@
 {
-  "description": "TTS 任务完成语音通知 hooks",
+  "description": "TTS 任务完成语音通知 hooks — 延迟播放，用户活跃时自动取消",
   "hooks": {
     "Stop": [
       {
         "type": "command",
         "command": "${CLAUDE_PLUGIN_ROOT}/hooks/stop-tts.sh"
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "${CLAUDE_PLUGIN_ROOT}/hooks/cancel-tts.sh"
       }
     ]
   }
