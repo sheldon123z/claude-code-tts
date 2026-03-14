@@ -7,10 +7,14 @@ claude-code-tts 是 Claude Code 的任务完成语音通知插件。通过 Stop 
 ## 架构
 
 ```
-Claude Code 回复 → Stop hook 匹配标记 → 后台 sleep 30s → 用户无输入 → tts-play.sh 播放
-                                                ↑                          ↓
-                                    UserPromptSubmit hook          curl TTS API | ffplay
-                                    用户有输入 → kill 取消
+Claude Code 回复 → Stop hook 匹配标记 → 后台进程启动
+                                          ├── curl 合成音频 → 临时文件（立即开始）
+                                          └── sleep 30s 倒计时（并行）
+                                                ↓
+                                          两者都完成 → 播放临时文件
+                                                ↑
+                                    UserPromptSubmit hook
+                                    用户有输入 → kill 进程 + 清理临时文件
 ```
 
 ## 常用命令

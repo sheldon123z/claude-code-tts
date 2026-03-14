@@ -1,6 +1,8 @@
 #!/bin/bash
-# Claude Code Stop Hook: 检测任务总结标记，延迟播放 TTS
-# 逻辑：检测到标记 → 启动后台延迟进程（默认30秒）→ 若用户在此期间有输入则取消播放
+# Claude Code Stop Hook: 检测任务总结标记，预合成 + 延迟播放
+# 流程：检测到标记 → 立即开始 TTS 合成（存临时文件）同时启动倒计时
+#       倒计时结束 → 播放已合成好的音频（零延迟）
+#       用户在倒计时内输入 → cancel-tts.sh kill 本进程，清理临时文件
 # 配合 cancel-tts.sh (UserPromptSubmit hook) 实现"用户不在时才提醒"
 
 set -uo pipefail
@@ -43,11 +45,49 @@ if [[ -n "$SUMMARY" ]]; then
         rm -f "$PID_FILE"
     fi
 
-    # 启动后台延迟播放进程
+    # TTS 配置
+    SERVER="${TTS_SERVER_URL:-http://localhost:58201}"
+    MODEL="${TTS_MODEL:-edge-tts}"
+    VOICE="${TTS_VOICE:-Serena}"
+    PAYLOAD=$(printf '{"model":"%s","input":"%s","voice":"%s"}' "$MODEL" "$(echo "$SUMMARY" | sed 's/"/\\"/g')" "$VOICE")
+
+    # 后台进程：合成与倒计时并行，倒计时结束后立即播放
     (
-        sleep "$TTS_DELAY"
-        # sleep 结束后仍存活 = 用户未输入，播放通知
-        "$PLUGIN_ROOT/scripts/tts-play.sh" "$SUMMARY" &>/dev/null
+        TMPFILE=$(mktemp /tmp/tts_XXXXXX.mp3)
+
+        # 被 kill 时清理子进程和临时文件
+        cleanup() {
+            kill "$CURL_PID" "$SLEEP_PID" 2>/dev/null
+            rm -f "$TMPFILE" "$PID_FILE"
+        }
+        trap cleanup TERM
+        trap 'rm -f "$TMPFILE"' EXIT
+
+        # 并行：TTS 合成 + 倒计时
+        curl -s -X POST "$SERVER/v1/audio/speech" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            -o "$TMPFILE" 2>/dev/null &
+        CURL_PID=$!
+
+        sleep "$TTS_DELAY" &
+        SLEEP_PID=$!
+
+        # 等待两者都完成（合成通常几秒，倒计时30秒）
+        wait $CURL_PID 2>/dev/null
+        wait $SLEEP_PID 2>/dev/null
+
+        # 两者都完成 + 未被 kill = 用户未输入，播放
+        if [[ -s "$TMPFILE" ]]; then
+            if command -v ffplay &>/dev/null; then
+                ffplay -nodisp -autoexit -loglevel quiet "$TMPFILE" 2>/dev/null
+            elif command -v mpv &>/dev/null; then
+                mpv --no-video --really-quiet "$TMPFILE" 2>/dev/null
+            elif command -v afplay &>/dev/null; then
+                afplay "$TMPFILE" 2>/dev/null
+            fi
+        fi
+
         rm -f "$PID_FILE"
     ) &
 
