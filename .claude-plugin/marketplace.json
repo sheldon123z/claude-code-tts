@@ -1,0 +1,18 @@
+{
+  "name": "claude-code-tts",
+  "owner": {
+    "name": "xiaodongzheng"
+  },
+  "metadata": {
+    "description": "Claude Code TTS 语音通知插件",
+    "homepage": "https://github.com/sheldon123z/claude-code-tts"
+  },
+  "plugins": [
+    {
+      "name": "claude-code-tts",
+      "version": "0.1.0",
+      "source": ".",
+      "description": "Claude Code 任务完成语音通知插件，通过 TTS 服务自动播报任务总结"
+    }
+  ]
+}
